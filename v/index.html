@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no">
+<title>QR Pult</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff8a1f,#1b1005);--ink:light-dark(#1f1003,#ffe6cc);--panel:light-dark(#fff4e6,#2c1b0a);--key:light-dark(#1f1003,#ff8a1f);--onkey:light-dark(#ffb469,#1b1005)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:36px 20px 56px;display:grid;gap:14px}
+h1{font-size:clamp(32px,9vw,46px);line-height:1.08;margin:0;letter-spacing:-.02em;overflow-wrap:anywhere}
+#co{margin:0;font-weight:600}
+#data{background:var(--panel);border-radius:14px;padding:6px 20px;margin:4px 0}
+#data>*{display:block;padding:14px 0;color:inherit;overflow-wrap:anywhere;white-space:pre-wrap}
+#data>*+*{border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+#data a{text-decoration:none}#data small{display:block;font-size:14px}#data a span{text-decoration:underline;text-underline-offset:3px}
+#data .t{font-size:22px;line-height:1.4;font-weight:600}
+button,.b{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:10px 18px;border:2px solid var(--key);border-radius:12px;background:var(--key);color:var(--onkey);font:inherit;font-weight:700;text-decoration:none;text-align:center;cursor:pointer}
+.b.d{background:none;color:var(--ink);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}#stav{margin:0;min-height:1.5em;font-weight:600}
+[hidden]{display:none!important}
+</style></head><body><main>
+<p id="co"></p><h1 id="nadpis">Načítám…</h1><div id="data" hidden></div><div id="akce" style="display:grid;gap:12px"></div><p id="stav" role="status"></p>
+</main><script>
+/*JADRO*/
+function read(hash){
+  const m=/^#([VKT])-([A-Za-z0-9_-]+)$/.exec(hash);
+  if(!m)throw Error('Odkaz je neúplný');
+  let f;
+  try{f=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(m[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))).split('\n')}catch{throw Error('Odkaz je poškozený')}
+  if(m[1]==='T')return{kind:'T',text:f.join('\n')};
+  if(f.length!==4||!f[0])throw Error('Odkaz je neúplný');
+  if(m[1]==='V')return{kind:'V',name:f[0],tel:f[1],mail:f[2],web:f[3]};
+  const t=/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(f[2]),len=+f[3];
+  if(!t||!(len>0&&len<=1440))throw Error('Odkaz je poškozený');
+  const from=Date.UTC(t[1],t[2]-1,t[3],t[4],t[5]); /* místní čas, UTC jen na počítání */
+  return{kind:'K',name:f[0],place:f[1],from:new Date(from),to:new Date(from+len*6e4)};
+}
+const esc=s=>s.replace(/[\\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
+const stamp=d=>d.toISOString().slice(0,19).replace(/[-:]/g,'');
+const web=w=>{try{const u=new URL(/^https?:\/\//i.test(w)?w:'https://'+w);return/^https?:$/.test(u.protocol)?u.href:''}catch{return''}};
+function card(c){
+  const w=c.name.trim().split(/\s+/),last=w.length>1?w.pop():'';
+  return['BEGIN:VCARD','VERSION:3.0',`N:${esc(last)};${esc(w.join(' '))};;;`,'FN:'+esc(c.name),c.tel&&'TEL;TYPE=CELL:'+c.tel.replace(/ /g,''),c.mail&&'EMAIL:'+c.mail,c.web&&'URL:'+(web(c.web)||c.web),'END:VCARD',''].filter((x,i,a)=>x||i===a.length-1).join('\r\n');
+}
+function event(e,id){
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//QR Pult//CS','BEGIN:VEVENT','UID:'+id+'@qrpult','DTSTAMP:'+stamp(new Date())+'Z','DTSTART:'+stamp(e.from),'DTEND:'+stamp(e.to),'SUMMARY:'+esc(e.name),...(e.place?['LOCATION:'+esc(e.place)]:[]),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+}
+/*KONEC*/
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),apple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);let blob='';
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const row=(label,value,href)=>{const e=document.createElement(href?'a':'div');if(href){e.href=href;e.rel='noopener noreferrer'}e.append(el('small',label),el('span',value));$('data').append(e);$('data').hidden=false};
+const link=(text,href,cls)=>{const a=el('a',text,'b '+(cls||''));a.href=href;$('akce').append(a);return a};
+/* iPhone soubor bez „download“ rovnou nabídne k uložení, jinde se stáhne */
+function file(label,text,type,name){
+  blob=URL.createObjectURL(new Blob([text],{type}));
+  const a=link(label,blob);if(!apple)a.download=name;
+  const f=new File([text],name,{type:type.split(';')[0]});
+  if(navigator.canShare?.({files:[f]})){const b=el('button','Poslat jako soubor','b d');b.type='button';b.onclick=()=>navigator.share({files:[f]}).catch(()=>{});$('akce').append(b)}
+}
+function show(){
+  $('data').replaceChildren();$('akce').replaceChildren();$('data').hidden=true;$('stav').textContent='';if(blob)URL.revokeObjectURL(blob);blob='';
+  let d;try{d=read(location.hash)}catch(e){$('co').textContent='QR Pult';$('nadpis').textContent=e.message;$('stav').textContent='Přiložte telefon k Flipperu znovu.';return}
+  if(d.kind==='V'){
+    $('co').textContent='Vizitka';$('nadpis').textContent=d.name;
+    if(d.tel)row('Telefon',d.tel,'tel:'+d.tel.replace(/[^+\d]/g,''));
+    if(d.mail)row('E-mail',d.mail,'mailto:'+encodeURIComponent(d.mail).replace('%40','@'));
+    if(d.web)row('Web',d.web,web(d.web));
+    file('Uložit do kontaktů',card(d),'text/vcard;charset=utf-8','vizitka.vcf');
+  }else if(d.kind==='K'){
+    const o={timeZone:'UTC'},day=x=>x.toLocaleDateString('cs-CZ',{...o,weekday:'long',day:'numeric',month:'long',year:'numeric'}),h=x=>x.toLocaleTimeString('cs-CZ',{...o,hour:'numeric',minute:'2-digit'});
+    $('co').textContent='Pozvánka';$('nadpis').textContent=d.name;
+    row('Kdy',day(d.from)+'\n'+h(d.from)+' až '+(day(d.from)===day(d.to)?'':day(d.to)+' ')+h(d.to));
+    if(d.place)row('Kde',d.place,'https://maps.apple.com/?q='+encodeURIComponent(d.place));
+    let id=0;for(const c of location.hash)id=(id*31+c.charCodeAt(0))>>>0;
+    file('Přidat do kalendáře',event(d,id.toString(36)),'text/calendar;charset=utf-8','pozvanka.ics');
+    link('Přidat do Google Kalendáře','https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(d.name)+'&dates='+stamp(d.from)+'/'+stamp(d.to)+'&location='+encodeURIComponent(d.place),'d').rel='noopener noreferrer';
+  }else{
+    $('co').textContent='QR Pult';$('nadpis').textContent='Text';
+    $('data').append(el('div',d.text,'t'));$('data').hidden=false;
+    const b=el('button','Zkopírovat text');b.type='button';$('akce').append(b);
+    b.onclick=async()=>{try{await navigator.clipboard.writeText(d.text);$('stav').textContent='Zkopírováno.'}catch{$('stav').textContent='Kopírování nejde, podržte na textu prst.'}};
+  }
+}
+addEventListener('hashchange',show);show();
+}
+</script></body></html>

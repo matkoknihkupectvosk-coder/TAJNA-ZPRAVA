@@ -10,3 +10,8 @@
 Zpráva se odemyká přímo v prohlížeči. Stránka nic neukládá a nic neodesílá, zašifrovaný text je jen v části odkazu za znakem `#`, kterou prohlížeč serveru neposílá.
 
 Šifrování: PBKDF2-HMAC-SHA256 (20 000 kol), ChaCha20 a HMAC-SHA256. Čtení QR kódů z fotek: [jsQR](https://github.com/cozmo/jsQR), licence Apache 2.0.
+
+
+## Vizitky, pozvánky a texty přes NFC
+
+Stránka [`v/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/v/) ukáže vizitku, pozvánku nebo text, který Flipper pošle přes NFC, a nabídne uložení do kontaktů či kalendáře. Údaje jsou také jen za znakem `#`, takže se na server neposílají. Nejsou ale šifrované: přečte je každý, kdo odkaz dostane.
