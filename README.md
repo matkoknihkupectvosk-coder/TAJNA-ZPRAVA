@@ -1,0 +1,12 @@
+# Tajná zpráva
+
+Čtečka zašifrovaných zpráv z aplikace **QR Pult** pro Flipper Zero.
+
+**Stránka:** https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/
+
+1. Naskenujte QR kód z displeje Flipperu, nebo k němu přiložte telefon (NFC).
+2. Zadejte heslo, které Vám odesílatel řekl.
+
+Zpráva se odemyká přímo v prohlížeči. Stránka nic neukládá a nic neodesílá, zašifrovaný text je jen v části odkazu za znakem `#`, kterou prohlížeč serveru neposílá.
+
+Šifrování: PBKDF2-HMAC-SHA256 (20 000 kol), ChaCha20 a HMAC-SHA256. Čtení QR kódů z fotek: [jsQR](https://github.com/cozmo/jsQR), licence Apache 2.0.
