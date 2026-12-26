@@ -15,3 +15,7 @@ Zpráva se odemyká přímo v prohlížeči. Stránka nic neukládá a nic neode
 ## Vizitky, pozvánky a texty přes NFC
 
 Stránka [`v/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/v/) ukáže vizitku, pozvánku nebo text, který Flipper pošle přes NFC, a nabídne uložení do kontaktů či kalendáře. Údaje jsou také jen za znakem `#`, takže se na server neposílají. Nejsou ale šifrované: přečte je každý, kdo odkaz dostane.
+
+## Pečeť
+
+Stránka [`P/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/P/) ověřuje digitální podpisy z aplikace **Pečeť** pro Flipper Zero (Ed25519, soubory přes SHA-256). Podpis i soubor kontroluje přímo prohlížeč, nic se neodesílá. QR kódy k tisku: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), licence MIT.
