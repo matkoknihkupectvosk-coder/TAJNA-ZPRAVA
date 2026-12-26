@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta name="format-detection" content="telephone=no">
+<title>Účtenka</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ff8a1f,#1b1005);--ink:light-dark(#1f1003,#ffe6cc);--panel:light-dark(#fff8ee,#2c1b0a);--key:light-dark(#1f1003,#ff8a1f);--onkey:light-dark(#ffb469,#1b1005);--line:color-mix(in srgb,var(--ink) 30%,transparent)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.45 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:28px 18px 48px;display:grid;gap:14px}
+#listek{background:var(--panel);padding:26px 22px 30px;border-radius:4px 4px 0 0;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),96% 100%,92% calc(100% - 8px),88% 100%,84% calc(100% - 8px),80% 100%,76% calc(100% - 8px),72% 100%,68% calc(100% - 8px),64% 100%,60% calc(100% - 8px),56% 100%,52% calc(100% - 8px),48% 100%,44% calc(100% - 8px),40% 100%,36% calc(100% - 8px),32% 100%,28% calc(100% - 8px),24% 100%,20% calc(100% - 8px),16% 100%,12% calc(100% - 8px),8% 100%,4% calc(100% - 8px),0 100%)}
+h1{font-size:28px;line-height:1.15;margin:0;letter-spacing:-.01em;overflow-wrap:anywhere}#kdy{margin:6px 0 18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:7px 0;vertical-align:top}td:first-child{overflow-wrap:anywhere;padding-right:14px}td:last-child{text-align:right;white-space:nowrap}
+#polozky{border-top:2px dashed var(--line)}#polozky tr+tr td{border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+#souhrn{border-top:2px dashed var(--line);margin-top:6px}#souhrn td{padding:5px 0}#souhrn .celkem td{font-size:25px;font-weight:700;padding-top:12px}
+#pozn{margin:0;font-size:15px}#stav{margin:0;font-weight:600}#stav:empty{display:none}
+button{width:100%;min-height:54px;padding:10px 18px;border:2px solid var(--key);border-radius:12px;background:var(--key);color:var(--onkey);font:inherit;font-weight:700;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}[hidden]{display:none!important}
+@media print{body{background:#fff;color:#000}button,#stav{display:none}#listek{clip-path:none;background:#fff}}
+</style></head><body><main>
+<section id="listek"><h1 id="obchod">Načítám…</h1><p id="kdy"></p><table id="polozky"><tbody></tbody></table><table id="souhrn"><tbody></tbody></table></section>
+<button id="poslat" hidden>Uložit nebo poslat jako text</button><p id="stav" role="status"></p><p id="pozn"></p>
+</main><script>
+/*JADRO*/
+function unpack(t){
+  const m=/#(P1-([A-Za-z0-9_-]+)|N1-(\d+))$/i.exec(t);if(!m)throw Error('Odkaz je neúplný');
+  if(m[2]){try{return Uint8Array.from(atob(m[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))}catch{throw Error('Odkaz je neúplný')}}
+  const need={3:1,5:2,8:3,10:4,13:5,15:6,17:7},o=[];
+  for(let i=0;i<m[3].length;i+=17){const g=m[3].slice(i,i+17),n=need[g.length];let v=BigInt(g);if(!n||v>>BigInt(8*n))throw Error('Odkaz je neúplný');const b=[];for(let j=0;j<n;j++){b.unshift(Number(v&255n));v>>=8n}o.push(...b)}
+  return Uint8Array.from(o);
+}
+function read(hash){
+  let l;try{l=new TextDecoder('utf-8',{fatal:true}).decode(unpack(hash)).split('\n')}catch{throw Error('Odkaz je neúplný')}
+  const int=s=>{if(!/^-?\d{1,10}$/.test(s??''))throw Error('Odkaz je poškozený');return+s};
+  const items=l.slice(8).map(x=>{const p=x.split('\t');if(p.length!==3)throw Error('Odkaz je poškozený');return{qty:int(p[0]),name:p[1],sum:int(p[2])}});
+  if(!items.length)throw Error('Odkaz je neúplný');
+  const time=m=>new Date(int(m)*6e4),gross=items.reduce((a,x)=>a+x.sum,0);
+  if(l[0]==='U'&&/^[HQ]$/.test(l[4]))return{kind:'U',shop:l[1],no:int(l[2]),when:time(l[3]),cash:l[4]==='H',total:int(l[5]),got:int(l[6]),off:int(l[7]),items,gross};
+  if(l[0]==='Z')return{kind:'Z',shop:l[1],from:time(l[2]),to:time(l[3]),count:int(l[4]),cash:int(l[5]),qr:int(l[6]),less:int(l[7]),items,gross};
+  throw Error('Odkaz je poškozený');
+}
+const kc=h=>(h/100).toLocaleString('cs-CZ',{minimumFractionDigits:h%100?2:0,maximumFractionDigits:2})+' Kč';
+const date=d=>d.toLocaleString('cs-CZ',{timeZone:'UTC',day:'numeric',month:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
+/* řádky souhrnu: [popis, částka, zvýraznit] */
+function summary(r){
+  if(r.kind==='Z')return[['Prodejů',String(r.count)],['Hotově',kc(r.cash)],['QR platby',kc(r.qr)],...(r.less>0?[['Slevy a zaokrouhlení',kc(-r.less)]]:r.less<0?[['Zaokrouhlení',kc(-r.less)]]:[]),['Tržba celkem',kc(r.cash+r.qr),1]];
+  /* sleva a haléřové zaokrouhlení hotovosti zvlášť */
+  const exact=Math.floor((r.gross*(100-r.off)+50)/100),disc=r.gross-exact,round=r.total-exact;
+  return[...(disc?[['Sleva '+r.off+' %',kc(-disc)]]:[]),...(round?[['Zaokrouhlení',kc(round)]]:[]),['Celkem',kc(r.total),1],[r.cash?'Placeno hotově':'QR platba',kc(r.got)],...(r.cash&&r.got>r.total?[['Vráceno',kc(r.got-r.total)]]:[])];
+}
+const head=r=>r.kind==='Z'?`Tržba od ${date(r.from)} do ${date(r.to)}`:`Účtenka č. ${r.no}, ${date(r.when)}`;
+const plain=r=>[r.shop||'Pokladna',head(r),'',...r.items.map(i=>`${i.qty}× ${i.name}: ${kc(i.sum)}`),'',...summary(r).map(s=>s[0]+': '+s[1])].join('\n');
+/*KONEC*/
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i);let now=null;
+const row=(t,a,b,cls)=>{const r=t.insertRow();r.insertCell().textContent=a;r.insertCell().textContent=b;if(cls)r.className=cls};
+function show(){
+  const p=$('polozky').tBodies[0],s=$('souhrn').tBodies[0];p.replaceChildren();s.replaceChildren();$('stav').textContent='';
+  try{now=read(location.hash)}catch(e){now=null;$('obchod').textContent=e.message;$('kdy').textContent='Přiložte telefon k Flipperu znovu.';$('polozky').hidden=$('souhrn').hidden=$('poslat').hidden=true;$('pozn').textContent='';return}
+  $('polozky').hidden=$('souhrn').hidden=$('poslat').hidden=false;
+  document.title=now.kind==='Z'?'Tržba':'Účtenka';$('obchod').textContent=now.shop||document.title;$('kdy').textContent=head(now);
+  for(const i of now.items)row(p,i.qty+'× '+i.name,kc(i.sum));for(const x of summary(now))row(s,x[0],x[1],x[2]?'celkem':'');
+  $('pozn').textContent=now.kind==='Z'?'Přehled je jen v tomto odkazu, nikam se neposílá.':'Přehled nákupu z kapesní pokladny, ne daňový doklad. Je jen v tomto odkazu, na server se neposílá.';
+}
+$('poslat').onclick=async()=>{const text=plain(now);if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}try{await navigator.clipboard.writeText(text);$('stav').textContent='Zkopírováno.'}catch{$('stav').textContent='Kopírování nejde, udělejte snímek obrazovky.'}};
+addEventListener('hashchange',show);show();
+}
+</script></body></html>

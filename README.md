@@ -19,3 +19,7 @@ Stránka [`v/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/v/) uk�
 ## Pečeť
 
 Stránka [`P/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/P/) ověřuje digitální podpisy z aplikace **Pečeť** pro Flipper Zero (Ed25519, soubory přes SHA-256). Podpis i soubor kontroluje přímo prohlížeč, nic se neodesílá. QR kódy k tisku: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), licence MIT.
+
+## Účtenky z Pokladny
+
+Stránka [`K/`](https://matkoknihkupectvosk-coder.github.io/TAJNA-ZPRAVA/K/) ukáže účtenku nebo denní tržbu z aplikace **Pokladna** pro Flipper Zero. Údaje jsou jen za znakem `#`, server je nedostane. Účtenka je přehled nákupu, ne daňový doklad.
